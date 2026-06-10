@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
+import 'package:flame/input.dart';
 import 'package:flutter/painting.dart';
 import 'package:pixel_adventure/components/jump_button.dart';
 import 'package:pixel_adventure/components/player.dart';
@@ -16,21 +17,18 @@ class PixelAdventure extends FlameGame
         TapCallbacks {
   @override
   Color backgroundColor() => const Color(0xFF211F30);
-  
-  // Set default character to Ninja Frog
+  late CameraComponent cam;
   Player player = Player(character: 'Ninja Frog');
   late JoystickComponent joystick;
   bool showControls = false;
   bool playSounds = true;
   double soundVolume = 1.0;
-  
-  // Listahan ng levels
   List<String> levelNames = ['Level-01', 'Level-02'];
   int currentLevelIndex = 0;
 
   @override
   FutureOr<void> onLoad() async {
-    // I-load lahat ng images sa cache
+    // Load all images into cache
     await images.loadAllImages();
 
     _loadLevel();
@@ -55,13 +53,18 @@ class PixelAdventure extends FlameGame
     joystick = JoystickComponent(
       priority: 10,
       knob: SpriteComponent(
-        sprite: Sprite(images.fromCache('HUD/Knob.png')),
+        sprite: Sprite(
+          images.fromCache('HUD/Knob.png'),
+        ),
       ),
       background: SpriteComponent(
-        sprite: Sprite(images.fromCache('HUD/Joystick.png')),
+        sprite: Sprite(
+          images.fromCache('HUD/Joystick.png'),
+        ),
       ),
       margin: const EdgeInsets.only(left: 32, bottom: 32),
     );
+
     add(joystick);
   }
 
@@ -84,33 +87,33 @@ class PixelAdventure extends FlameGame
   }
 
   void loadNextLevel() {
+    removeWhere((component) => component is Level || component is CameraComponent);
+
     if (currentLevelIndex < levelNames.length - 1) {
       currentLevelIndex++;
+      _loadLevel();
     } else {
+      // no more levels
       currentLevelIndex = 0;
+      _loadLevel();
     }
-    _loadLevel();
   }
 
   void _loadLevel() {
-    // 1. Siguraduhin na ang player ay wala pang parent bago ilipat
-    if (player.parent != null) player.removeFromParent();
+    Future.delayed(const Duration(milliseconds: 100), () {
+      Level world = Level(
+        player: player,
+        levelName: levelNames[currentLevelIndex],
+      );
 
-    // 2. Gumawa ng bagong level world
-    Level worldLevel = Level(
-      player: player,
-      levelName: levelNames[currentLevelIndex],
-    );
+      cam = CameraComponent.withFixedResolution(
+        world: world,
+        width: 640,
+        height: 360,
+      );
+      cam.viewfinder.anchor = Anchor.topLeft;
 
-    // 3. I-setup ang Camera Component
-    camera = CameraComponent.withFixedResolution(
-      world: worldLevel,
-      width: 640,
-      height: 360,
-    );
-    camera.viewfinder.anchor = Anchor.topLeft;
-
-    // 4. I-assign ang bagong world (Clean transition)
-    world = worldLevel;
+      addAll([cam, world]);
+    });
   }
 }
